@@ -1,10 +1,14 @@
+
 import java.io.*;
 import java.util.*;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 
 public class MarketDetective {
 
     public static void main(String[] args) throws IOException {
 
+        // Read JPM historical data
         BufferedReader br = new BufferedReader(new FileReader("data/JPM.csv"));
 
         String line = br.readLine();
@@ -24,48 +28,147 @@ public class MarketDetective {
 
             line = br.readLine();
         }
+
         br.close();
-              ArrayList<Double> ReturnsDaily = new ArrayList<>();  
-           for(int i = 1; i<trade.size();i++){
-       double CurrentClose = trade.get(i).getClose();
-      double previousClose = trade.get(i-1).getClose();
-      double dailyReturn =((CurrentClose-previousClose)/previousClose)*100;
-     ReturnsDaily.add(dailyReturn);
-      
-   } double sum = 0.0;
-   for(int i = 0;i<ReturnsDaily.size();i++){
-    sum+=ReturnsDaily.get(i);
-   } 
-   double averageDailyReturn = sum/ReturnsDaily.size();
-      System.out.println("Average Daily Return: " + averageDailyReturn+ "%");
-      double Sumdeviation = 0.0;    
-      for(int i =0;i<ReturnsDaily.size();i++){
-        Sumdeviation+= Math.pow (ReturnsDaily.get(i)-averageDailyReturn,2);
-       
-      } double Standardeviation = Math.sqrt((Sumdeviation/(ReturnsDaily.size()-1)));
 
-      ArrayList<String> anomalyDates = new ArrayList<>();
-     ArrayList<Double> anomalyReturns = new ArrayList<>();
-     ArrayList<Double> anomalyZscores = new ArrayList<>();
-       double Zscore =0.0;
-       int Countanomaly=0;
-       for(int i =0; i<ReturnsDaily.size();i++){
-        Zscore = (ReturnsDaily.get(i)-averageDailyReturn)/Standardeviation;
-       
-        if(Math.abs(Zscore)>2){
-            Countanomaly++;
-            anomalyDates.add(trade.get(i+1).getDate());
-           anomalyReturns.add(ReturnsDaily.get(i));
-            anomalyZscores.add(Zscore);
-            
-            
+        if (trade.size() < 3) {
+            System.out.println("Not enough stock data to perform analysis.");
+            return;
         }
-       } System.out.println("Total anomalies: " + Countanomaly);
-       System.out.println(anomalyDates.size());
-System.out.println(anomalyReturns.size());
-System.out.println(anomalyZscores.size());
 
-       
+        // Display analysis menu
+        Scanner scanner = new Scanner(System.in);
+
+        System.out.println("=== Market Detective ===");
+        System.out.println("1. Analyze all JPM data");
+        System.out.println("2. Analyze a custom date range");
+        System.out.print("Choose an option: ");
+
+        int choice = scanner.nextInt();
+        scanner.nextLine();
+
+        LocalDate startDate = null;
+        LocalDate endDate = null;
+
+        if (choice == 2) {
+            try {
+                System.out.print("Enter start date (YYYY-MM-DD): ");
+                startDate = LocalDate.parse(scanner.nextLine());
+
+                System.out.print("Enter end date (YYYY-MM-DD): ");
+                endDate = LocalDate.parse(scanner.nextLine());
+
+            } catch (DateTimeParseException e) {
+                System.out.println("Invalid date format. Use YYYY-MM-DD.");
+                return;
+            }
+
+            if (startDate.isAfter(endDate)) {
+                System.out.println("Error: Start date must be before or equal to end date.");
+                return;
+            }
+
+        } else if (choice != 1) {
+            System.out.println("Invalid option.");
+            return;
+        }
+
+        // Calculate daily returns
+        ArrayList<Double> ReturnsDaily = new ArrayList<>();
+
+        for (int i = 1; i < trade.size(); i++) {
+            double currentClose = trade.get(i).getClose();
+            double previousClose = trade.get(i - 1).getClose();
+
+            double dailyReturn =
+                ((currentClose - previousClose) / previousClose) * 100;
+
+            ReturnsDaily.add(dailyReturn);
+        }
+
+        // Filter returns based on the selected option
+        ArrayList<Double> filteredReturns = new ArrayList<>();
+        ArrayList<String> filteredDates = new ArrayList<>();
+
+        for (int i = 0; i < ReturnsDaily.size(); i++) {
+
+            LocalDate returnDate =
+                LocalDate.parse(trade.get(i + 1).getDate());
+
+            if (choice == 1 ||
+                (!returnDate.isBefore(startDate) &&
+                 !returnDate.isAfter(endDate))) {
+
+                filteredReturns.add(ReturnsDaily.get(i));
+                filteredDates.add(trade.get(i + 1).getDate());
+            }
+        }
+
+        System.out.println("Returns in selected period: " + filteredReturns.size());
+
+        if (filteredReturns.size() < 2) {
+            System.out.println("Not enough returns in this period to calculate statistics.");
+            return;
+        }
+
+        // Calculate average daily return
+        double sum = 0.0;
+
+        for (int i = 0; i < filteredReturns.size(); i++) {
+            sum += filteredReturns.get(i);
+        }
+
+        double averageDailyReturn = sum / filteredReturns.size();
+
+        System.out.println("Average Daily Return: " + averageDailyReturn + "%");
+
+        // Calculate sample standard deviation
+        double sumDeviation = 0.0;
+
+        for (int i = 0; i < filteredReturns.size(); i++) {
+            sumDeviation += Math.pow(
+                filteredReturns.get(i) - averageDailyReturn, 2
+            );
+        }
+
+        double standardDeviation = Math.sqrt(
+            sumDeviation / (filteredReturns.size() - 1)
+        );
+
+        // Detect anomalies using Z-scores
+        ArrayList<String> anomalyDates = new ArrayList<>();
+        ArrayList<Double> anomalyReturns = new ArrayList<>();
+        ArrayList<Double> anomalyZscores = new ArrayList<>();
+
+        int countAnomaly = 0;
+
+        if (standardDeviation == 0.0) {
+            System.out.println("All returns are identical. No anomalies detected.");
+            return;
+        }
+
+        for (int i = 0; i < filteredReturns.size(); i++) {
+
+            double zScore =
+                (filteredReturns.get(i) - averageDailyReturn) / standardDeviation;
+
+            if (Math.abs(zScore) > 2) {
+                countAnomaly++;
+
+                anomalyDates.add(filteredDates.get(i));
+                anomalyReturns.add(filteredReturns.get(i));
+                anomalyZscores.add(zScore);
+            }
+        }
+
+        // Display anomaly results
+        System.out.println("Total anomalies: " + countAnomaly);
+
+        for (int i = 0; i < anomalyDates.size(); i++) {
+            System.out.println("Date: " + anomalyDates.get(i));
+            System.out.println("Daily Return: " + anomalyReturns.get(i) + "%");
+            System.out.println("Z-score: " + anomalyZscores.get(i));
+        }
     }
 
     static class Stock {
@@ -90,5 +193,7 @@ System.out.println(anomalyZscores.size());
 
         public double getClose() {
             return close;
-        } }
+        }
+    }
 }
+ 
