@@ -30,3 +30,6 @@ When the application starts, choose:
 2. Analyze a custom date range.
 
 For option 2, enter the start and end dates in YYYY-MM-DD format.
+## System Diagram
+
+![MarketDetective System Diagram](docs/MarketDetective.drawio.png)
