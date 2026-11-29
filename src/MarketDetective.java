@@ -9,32 +9,72 @@ public class MarketDetective {
     public static void main(String[] args) throws IOException {
 
         // Read JPM historical data
+        File file = new File("data/JPM.csv");
+
+      if (!file.exists()) {
+      System.out.println("Error: JPM.csv file not found.");
+     return;
+              }
         BufferedReader br = new BufferedReader(new FileReader("data/JPM.csv"));
 
         String line = br.readLine();
         line = br.readLine();
 
-        ArrayList<Stock> trade = new ArrayList<>();
+        
+ArrayList<Stock> trade = new ArrayList<>();
 
-        while (line != null) {
-            String[] values = line.split(",");
+while (line != null) {
 
-            String date = values[0];
-            double open = Double.parseDouble(values[1]);
-            double close = Double.parseDouble(values[2]);
+    // Skip empty lines
+    if (line.isBlank()) {
+        line = br.readLine();
+        continue;
+    }
 
-            Stock trading = new Stock(date, open, close);
-            trade.add(trading);
+    String[] values = line.split(",");
 
-            line = br.readLine();
-        }
+    // Check that the row contains exactly 3 columns
+    if (values.length != 3) {
+        System.out.println("Skipping invalid CSV row: " + line);
+        line = br.readLine();
+        continue;
+    }
 
-        br.close();
+    try {
+        String date = values[0];
+        LocalDate.parse(date);
+        double open = Double.parseDouble(values[1]);
+        double close = Double.parseDouble(values[2]);
+        if (!Double.isFinite(open) || !Double.isFinite(close)) {
+          System.out.println("Skipping row with non-finite prices: " + line);
+         line = br.readLine();
+          continue;
+    }
+        if (open <= 0 || close <= 0) {
+    System.out.println("Skipping row with invalid prices: " + line);
+    line = br.readLine();
+    continue;
+}
+
+        Stock trading = new Stock(date, open, close);
+        trade.add(trading);
+
+    } catch (NumberFormatException | DateTimeParseException e) {
+        System.out.println("Skipping row with invalid prices: " + line);
+    }
+
+    line = br.readLine();
+}
+
+br.close();
 
         if (trade.size() < 3) {
             System.out.println("Not enough stock data to perform analysis.");
             return;
-        }
+        }if (endDate.isBefore(firstDate) || startDate.isAfter(lastDate)) {
+           System.out.println("The selected date range is outside the available JPM data.");
+         return;
+         }
 
         // Display analysis menu
         Scanner scanner = new Scanner(System.in);
@@ -44,8 +84,15 @@ public class MarketDetective {
         System.out.println("2. Analyze a custom date range");
         System.out.print("Choose an option: ");
 
-        int choice = scanner.nextInt();
-        scanner.nextLine();
+        int choice;
+
+      try {
+    choice = Integer.parseInt(scanner.nextLine());
+
+     } catch (NumberFormatException e) {
+     System.out.println("Invalid input. Please enter 1 or 2.");
+      return;
+}
 
         LocalDate startDate = null;
         LocalDate endDate = null;
@@ -66,8 +113,11 @@ public class MarketDetective {
             if (startDate.isAfter(endDate)) {
                 System.out.println("Error: Start date must be before or equal to end date.");
                 return;
+            }         
+              if (endDate.isBefore(firstDate) || startDate.isAfter(lastDate)) {
+            System.out.println("The selected date range is outside the available JPM data.");
+        return;
             }
-
         } else if (choice != 1) {
             System.out.println("Invalid option.");
             return;

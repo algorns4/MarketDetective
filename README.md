@@ -32,4 +32,4 @@ When the application starts, choose:
 For option 2, enter the start and end dates in YYYY-MM-DD format.
 ## System Diagram
 
-![MarketDetective System Diagram](docs/MarketDetective.drawio.png)
+![MarketDetective System Diagram](docs/MarketDetective.png)
